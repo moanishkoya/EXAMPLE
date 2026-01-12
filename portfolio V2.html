@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DIGITAL.GHOST | Neural Architect</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Load React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Load Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        /* --- CORE ANIMATIONS --- */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        /* Cyber-Spring Modal Pop */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.9) translateY(20px) perspective(1000px) rotateX(10deg); }
+            60% { opacity: 1; transform: scale(1.02) translateY(-5px) perspective(1000px) rotateX(-2deg); }
+            100% { opacity: 1; transform: scale(1) translateY(0) perspective(1000px) rotateX(0); }
+        }
+
+        /* Code Stream Loading */
+        @keyframes codeSlide {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes loading { 
+            0% { transform: scaleX(0); } 
+            100% { transform: scaleX(1); } 
+        }
+        
+        @keyframes fade { 
+            from { opacity: 0; transform: translateY(5px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        /* Utility Classes */
+        .cursor-wait { cursor: wait; }
+        
+        .animate-modal-pop {
+            animation: modalPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        
+        .animate-code-stream {
+            animation: codeSlide 0.5s ease-out forwards;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #050505; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #06b6d4; } /* Cyan hover */
+
+        body {
+            background-color: #0a0a0a;
+            color: #e5e7eb;
+            overflow-x: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+        // --- ICON SYSTEM ---
+        const Icons = {
+            Terminal: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>,
+            Cpu: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>,
+            Code: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>,
+            ExternalLink: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>,
+            Mail: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>,
+            Github: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>,
+            Linkedin: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>,
+            ChevronRight: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>,
+            Activity: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>,
+            Layers: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>,
+            Database: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>,
+            Wifi: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>,
+            Command: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"></path></svg>,
+            X: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>,
+            Copy: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>,
+            Check: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>,
+            Server: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>,
+            Minimize2: (p) => <svg {...p} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 14 10 14 10 20"></polyline><polyline points="20 10 14 10 14 4"></polyline><line x1="14" y1="10" x2="21" y2="3"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+        };
+
+        // --- AUDIO ---
+        const useSound = (enabled = true) => {
+            const audioContext = useRef(null);
+            const initAudio = () => {
+                if (!audioContext.current) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    audioContext.current = new AudioContext();
+                }
+                if (audioContext.current.state === 'suspended') audioContext.current.resume();
+            };
+            const playHover = useCallback(() => {
+                if (!enabled || !audioContext.current) return;
+                const osc = audioContext.current.createOscillator();
+                const gain = audioContext.current.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, audioContext.current.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(300, audioContext.current.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.05, audioContext.current.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioContext.current.currentTime + 0.05);
+                osc.connect(gain); gain.connect(audioContext.current.destination);
+                osc.start(); osc.stop(audioContext.current.currentTime + 0.05);
+            }, [enabled]);
+            const playClick = useCallback(() => {
+                if (!enabled || !audioContext.current) return;
+                const osc = audioContext.current.createOscillator();
+                const gain = audioContext.current.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(200, audioContext.current.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(50, audioContext.current.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.05, audioContext.current.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioContext.current.currentTime + 0.1);
+                osc.connect(gain); gain.connect(audioContext.current.destination);
+                osc.start(); osc.stop(audioContext.current.currentTime + 0.1);
+            }, [enabled]);
+            return { initAudio, playHover, playClick };
+        };
+
+        // --- BACKGROUND ---
+        const ReactiveBackground = () => {
+            const canvasRef = useRef(null);
+            const mouseRef = useRef({ x: 0, y: 0 });
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                let width, height;
+                let particles = [];
+                const init = () => {
+                    width = window.innerWidth; height = window.innerHeight;
+                    canvas.width = width; canvas.height = height;
+                    particles = [];
+                    for (let i = 0; i < Math.min(Math.floor(width * 0.15), 200); i++) {
+                        particles.push({
+                            x: Math.random() * width, y: Math.random() * height,
+                            vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5,
+                            size: Math.random() * 2 + 1, baseColor: Math.random() > 0.5 ? '#06b6d4' : '#a855f7'
+                        });
+                    }
+                };
+                const animate = () => {
+                    ctx.fillStyle = 'rgba(5, 5, 5, 0.2)';
+                    ctx.fillRect(0, 0, width, height);
+                    particles.forEach(p => {
+                        p.x += p.vx; p.y += p.vy;
+                        if (p.x < 0 || p.x > width) p.vx *= -1;
+                        if (p.y < 0 || p.y > height) p.vy *= -1;
+                        const dx = mouseRef.current.x - p.x;
+                        const dy = mouseRef.current.y - p.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        if (distance < 150) {
+                            const angle = Math.atan2(dy, dx);
+                            const push = (150 - distance) / 150;
+                            p.x -= Math.cos(angle) * push * 2; p.y -= Math.sin(angle) * push * 2;
+                        }
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fillStyle = p.baseColor; ctx.fill();
+                        particles.forEach(p2 => {
+                            const dist2 = Math.hypot(p.x - p2.x, p.y - p2.y);
+                            if (dist2 < 80) {
+                                ctx.strokeStyle = `rgba(6, 182, 212, ${0.1 - dist2/800})`;
+                                ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+                            }
+                        });
+                    });
+                    requestAnimationFrame(animate);
+                };
+                const handleMouseMove = (e) => {
+                    const rect = canvas.getBoundingClientRect();
+                    mouseRef.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+                };
+                window.addEventListener('resize', init);
+                window.addEventListener('mousemove', handleMouseMove);
+                init(); animate();
+                return () => { window.removeEventListener('resize', init); window.removeEventListener('mousemove', handleMouseMove); };
+            }, []);
+            return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0" />;
+        };
+
+        // --- COMPONENTS ---
+        const TiltCard = ({ children, className = "", glowColor = "cyan" }) => {
+            const cardRef = useRef(null);
+            const [rotate, setRotate] = useState({ x: 0, y: 0 });
+            const handleMouseMove = (e) => {
+                if (!cardRef.current) return;
+                const rect = cardRef.current.getBoundingClientRect();
+                const xPct = (e.clientX - rect.left) / rect.width - 0.5;
+                const yPct = (e.clientY - rect.top) / rect.height - 0.5;
+                setRotate({ x: yPct * -10, y: xPct * 10 });
+            };
+            const glowClass = glowColor === "purple" ? "from-purple-500/20" : "from-cyan-500/20";
+            const borderClass = glowColor === "purple" ? "group-hover:border-purple-500/50" : "group-hover:border-cyan-500/50";
+            return (
+                <div ref={cardRef} className={`relative group transition-all duration-200 ease-out ${className}`}
+                    onMouseMove={handleMouseMove} onMouseLeave={() => setRotate({ x: 0, y: 0 })}
+                    style={{ transform: `perspective(1000px) rotateX(${rotate.x}deg) rotateY(${rotate.y}deg) scale3d(1, 1, 1)` }}>
+                    <div className={`absolute inset-0 bg-gradient-to-tr ${glowClass} to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none rounded-xl`} />
+                    <div className={`relative bg-black/80 backdrop-blur-md border border-white/10 ${borderClass} p-6 rounded-xl overflow-hidden h-full shadow-2xl`}>{children}</div>
+                </div>
+            );
+        };
+
+        const CodeModal = ({ project, onClose }) => {
+            const [copied, setCopied] = useState(false);
+            const handleCopy = () => {
+                navigator.clipboard.writeText(project.snippet);
+                setCopied(true); setTimeout(() => setCopied(false), 2000);
+            };
+
+            // Close on Escape key
+            useEffect(() => {
+                const handleEsc = (e) => { if (e.key === 'Escape') onClose(); };
+                window.addEventListener('keydown', handleEsc);
+                return () => window.removeEventListener('keydown', handleEsc);
+            }, [onClose]);
+
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/90 backdrop-blur-sm animate-[fadeIn_0.3s_ease-out]" onClick={onClose}>
+                    <div className="w-full max-w-4xl bg-[#0d0d0d] border border-gray-800 rounded-lg shadow-[0_0_50px_rgba(6,182,212,0.15)] overflow-hidden flex flex-col max-h-[80vh] animate-modal-pop origin-center" onClick={e => e.stopPropagation()}>
+                        {/* Header */}
+                        <div className="bg-gray-900 px-4 py-3 flex items-center justify-between border-b border-gray-800 select-none">
+                            <div className="flex items-center gap-3">
+                                <div className="flex gap-2">
+                                    <div className="w-3 h-3 rounded-full bg-red-500/50 hover:bg-red-500 transition-colors cursor-pointer" onClick={onClose}></div>
+                                    <div className="w-3 h-3 rounded-full bg-yellow-500/50"></div>
+                                    <div className="w-3 h-3 rounded-full bg-green-500/50"></div>
+                                </div>
+                                <span className="text-xs font-mono text-cyan-500 ml-2 tracking-wider animate-pulse">{project.title}_SOURCE.ts [DECRYPTED]</span>
+                            </div>
+                            <button onClick={onClose} className="text-gray-500 hover:text-white hover:rotate-90 transition-transform duration-300">
+                                <Icons.X size={18} />
+                            </button>
+                        </div>
+
+                        {/* Code Content */}
+                        <div className="relative flex-grow overflow-auto p-6 custom-scrollbar bg-[#0a0a0a]">
+                             <button onClick={handleCopy} className="absolute top-4 right-4 flex items-center gap-2 px-3 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-cyan-500 rounded text-xs font-mono text-cyan-400 transition-all z-10 group">
+                                {copied ? <Icons.Check size={14} /> : <Icons.Copy size={14} />}
+                                {copied ? 'COPIED' : 'STEAL_CODE'}
+                            </button>
+
+                            <pre className="font-mono text-sm leading-relaxed animate-code-stream">
+                                <code className="block">
+                                    {project.snippet.split('\n').map((line, i) => (
+                                        <div key={i} className="table-row hover:bg-white/5 transition-colors">
+                                            <span className="table-cell text-right pr-6 select-none text-gray-700 w-10 border-r border-gray-800 mr-4">{i + 1}</span>
+                                            <span className="table-cell pl-4 whitespace-pre-wrap text-gray-300">
+                                                {line.split(/(\s+)/).map((token, j) => {
+                                                    if (['const', 'let', 'var', 'function', 'class', 'import', 'from', 'return', 'if', 'else', 'for', 'while', 'async', 'await', 'def', 'contract', 'pragma', 'public', 'private', 'external'].includes(token.trim())) 
+                                                        return <span key={j} className="text-purple-400">{token}</span>;
+                                                    if (['true', 'false', 'null', 'undefined', 'this', 'self'].includes(token.trim())) 
+                                                        return <span key={j} className="text-orange-400">{token}</span>;
+                                                    if (token.includes('"') || token.includes("'") || token.includes("`")) 
+                                                        return <span key={j} className="text-green-400">{token}</span>;
+                                                    if (token.match(/^[A-Z][a-zA-Z0-9_]*$/)) 
+                                                        return <span key={j} className="text-yellow-200">{token}</span>;
+                                                    if (token.trim().startsWith('//') || token.trim().startsWith('#')) 
+                                                        return <span key={j} className="text-gray-500 italic">{token}</span>;
+                                                    return <span key={j}>{token}</span>;
+                                                })}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </code>
+                            </pre>
+                        </div>
+                        <div className="bg-gray-900 px-4 py-1 border-t border-gray-800 text-[10px] font-mono text-gray-500 flex justify-between">
+                            <span>UTF-8 // CRLF</span>
+                            <span>Ln {project.snippet.split('\n').length}, Col 0</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const GlitchText = ({ text, as: Component = 'span', className }) => {
+            const [display, setDisplay] = useState(text);
+            const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*';
+            const scramble = () => {
+                let iterations = 0;
+                const interval = setInterval(() => {
+                    setDisplay(text.split('').map((letter, index) => {
+                        if (index < iterations) return text[index];
+                        return letters[Math.floor(Math.random() * letters.length)];
+                    }).join(''));
+                    if (iterations >= text.length) clearInterval(interval);
+                    iterations += 1 / 2; 
+                }, 30);
+            };
+            return <Component className={className} onMouseEnter={scramble}>{display}</Component>;
+        };
+
+        const MagnetButton = ({ children, onClick, className = "", playHover, playClick }) => {
+            const btnRef = useRef(null);
+            const [pos, setPos] = useState({ x: 0, y: 0 });
+            const handleMouseMove = (e) => {
+                const rect = btnRef.current.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                setPos({ x: x * 0.2, y: y * 0.2 });
+            };
+            return (
+                <button
+                    ref={btnRef}
+                    onClick={() => { playClick(); onClick && onClick(); }}
+                    onMouseEnter={() => { playHover(); }}
+                    onMouseMove={handleMouseMove}
+                    onMouseLeave={() => setPos({ x: 0, y: 0 })}
+                    style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}
+                    className={`relative transition-transform duration-100 ease-out ${className}`}
+                >
+                    {children}
+                </button>
+            );
+        };
+
+        // --- MAIN APP ---
+        function Portfolio() {
+            const [booted, setBooted] = useState(false);
+            const [soundEnabled, setSoundEnabled] = useState(true);
+            const { initAudio, playHover, playClick } = useSound(soundEnabled);
+            const [activeSection, setActiveSection] = useState('home');
+            const [selectedProject, setSelectedProject] = useState(null);
+
+            const experience = [
+                { role: "Senior Cyber-Architect", company: "NEURAL_SYTEMS INC.", period: "2023 - PRESENT", desc: "Lead architect for a distributed AI mesh network serving 50M+ nodes. Optimized WebGL rendering pipeline reducing GPU load by 40%." },
+                { role: "Full Stack Mercenary", company: "OFF_GRID FREELANCE", period: "2020 - 2023", desc: "Built zero-knowledge proof authentication systems for FinTech startups. Developed real-time trading bots in Rust and Node.js." }
+            ];
+
+            const projects = [
+                {
+                    title: "PROJECT_AETHER", tag: "AI CORE", tech: ["Python", "TensorFlow", "Three.js"],
+                    desc: "A self-improving neural network visualizer running in-browser.",
+                    snippet: `import tensorflow as tf\nfrom neural_net import QuantumLayer\n\nclass AetherCore(tf.Module):\n    def __init__(self, nodes=1024):\n        super().__init__()\n        self.dense = tf.keras.layers.Dense(nodes)\n        # Experimental Quantum Bridge\n        self.q_layer = QuantumLayer(qubits=64) \n    \n    @tf.function\n    def predict(self, input_tensor):\n        """ Latency: < 4ms """\n        x = self.dense(input_tensor)\n        return tf.nn.softmax(self.q_layer(x))`
+                },
+                {
+                    title: "VOID_CHAIN", tag: "DEFI", tech: ["Solidity", "Next.js", "IPFS"],
+                    desc: "Decentralized dark pool exchange with stealth transaction capabilities.",
+                    snippet: `// SPDX-License-Identifier: MIT\npragma solidity ^0.8.17;\n\ncontract VoidPool {\n    mapping(address => bytes32) private _stealthHashes;\n\n    event StealthDeposit(bytes32 indexed hash);\n\n    function depositDark(bytes32 _commitment) external payable {\n        require(msg.value > 0, "Zero value");\n        // Generate ZK-Proof commitment\n        _stealthHashes[msg.sender] = keccak256(\n            abi.encodePacked(_commitment, block.timestamp)\n        );\n        emit StealthDeposit(_commitment);\n    }\n}`
+                },
+                {
+                    title: "GHOST_PROTOCOL", tag: "SECURITY", tech: ["C++", "Electron", "Node"],
+                    desc: "Encrypted P2P communication tool using sound waves for air-gapped data.",
+                    snippet: `#include "audio_encoder.h"\n#include "encryption/aes256.h"\n\nclass GhostTransmitter {\n    AudioEncoder encoder;\n    AES256 crypto;\n    const int FREQ = 19000; // Ultrasonic\n\npublic:\n    void broadcast(std::string payload) {\n        auto encrypted = crypto.encrypt(payload);\n        for(auto byte : encrypted) {\n            encoder.emit_tone(FREQ + (byte * 10), 50);\n        }\n    }\n};`
+                }
+            ];
+
+            useEffect(() => {
+                const timer = setTimeout(() => setBooted(true), 2800);
+                return () => clearTimeout(timer);
+            }, []);
+
+            const handleStart = () => {
+                initAudio();
+                playClick();
+            };
+
+            if (!booted) {
+                return (
+                    <div className="h-screen w-screen bg-black flex items-center justify-center font-mono text-cyan-500 overflow-hidden cursor-wait">
+                        <div className="w-80 relative">
+                            <div className="absolute -left-10 -top-10 opacity-20 animate-pulse text-4xl">01001</div>
+                            <div className="absolute -right-10 bottom-10 opacity-20 animate-pulse text-4xl delay-75">10110</div>
+                            <div className="mb-4 text-sm flex justify-between">
+                                <span>BOOT_SEQUENCE.EXE</span>
+                                <span>[UNTRUSTED]</span>
+                            </div>
+                            <div className="w-full bg-gray-900 h-2 mb-4 overflow-hidden relative">
+                                <div className="absolute top-0 left-0 h-full bg-cyan-500 animate-[loading_2.5s_ease-in-out_forwards] w-full origin-left scale-x-0"></div>
+                            </div>
+                            <div className="space-y-1 text-xs text-purple-400">
+                                <p className="animate-[fade_0.2s_ease-in_forwards] opacity-0" style={{animationDelay: '0.5s'}}> {'>'} MOUNTING VIRTUAL DRIVES...</p>
+                                <p className="animate-[fade_0.2s_ease-in_forwards] opacity-0" style={{animationDelay: '1.0s'}}> {'>'} BYPASSING FIREWALL...</p>
+                                <p className="animate-[fade_0.2s_ease-in_forwards] opacity-0" style={{animationDelay: '1.5s'}}> {'>'} ESTABLISHING NEURAL LINK...</p>
+                                <p className="animate-[fade_0.2s_ease-in_forwards] opacity-0 text-green-400" style={{animationDelay: '2.2s'}}> {'>'} ACCESS GRANTED.</p>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen font-sans selection:bg-cyan-500/30 selection:text-cyan-100" onClick={handleStart}>
+                    <ReactiveBackground />
+                    <div className="fixed inset-0 bg-gradient-to-b from-transparent via-black/20 to-black pointer-events-none z-0"></div>
+
+                    {selectedProject && (
+                        <CodeModal project={selectedProject} onClose={() => setSelectedProject(null)} />
+                    )}
+
+                    {/* Navigation */}
+                    <nav className="fixed top-0 w-full z-40 backdrop-blur-sm border-b border-white/5 px-6 py-4">
+                        <div className="max-w-7xl mx-auto flex justify-between items-center">
+                            <div className="flex items-center gap-2 group cursor-pointer" onClick={() => setActiveSection('home')}>
+                                <div className="w-10 h-10 bg-cyan-900/20 border border-cyan-500/50 rounded flex items-center justify-center group-hover:bg-cyan-500/20 transition-all duration-300">
+                                    <Icons.Cpu size={20} className="text-cyan-400 group-hover:animate-spin" />
+                                </div>
+                                <div className="flex flex-col">
+                                    <span className="font-bold font-mono tracking-wider text-white">DIGITAL.GHOST</span>
+                                    <span className="text-[10px] text-cyan-500 font-mono">FULL_STACK_ARCHITECT</span>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-8">
+                                <div className="hidden md:flex gap-1">
+                                    {['home', 'projects', 'experience', 'contact'].map((item) => (
+                                        <MagnetButton 
+                                            key={item} 
+                                            playHover={playHover} 
+                                            playClick={playClick}
+                                            onClick={() => setActiveSection(item)}
+                                            className={`px-4 py-2 rounded text-sm font-mono uppercase tracking-widest transition-all ${activeSection === item ? 'text-cyan-400 bg-cyan-900/10 border border-cyan-500/30' : 'text-gray-500 hover:text-white'}`}
+                                        >
+                                            {item}
+                                        </MagnetButton>
+                                    ))}
+                                </div>
+                                <button 
+                                    onClick={() => setSoundEnabled(!soundEnabled)}
+                                    className={`p-2 rounded border ${soundEnabled ? 'border-green-500/50 text-green-400' : 'border-red-500/50 text-red-400'} transition-colors`}
+                                >
+                                    {soundEnabled ? <Icons.Activity size={16} /> : <Icons.Minimize2 size={16} />}
+                                </button>
+                            </div>
+                        </div>
+                    </nav>
+
+                    {/* Main Content */}
+                    <main className="relative z-10 pt-32 pb-20 px-4 max-w-7xl mx-auto">
+                        {activeSection === 'home' && (
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center min-h-[60vh] animate-[fadeIn_0.5s_ease-out]">
+                                <div className="space-y-8">
+                                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-green-500/30 bg-green-500/10 text-green-400 text-xs font-mono">
+                                        <span className="relative flex h-2 w-2">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                                        </span>
+                                        SYSTEM ONLINE // READY FOR CONTRACT
+                                    </div>
+                                    <div>
+                                        <h1 className="text-6xl md:text-8xl font-bold leading-tight text-white mb-4">
+                                            <GlitchText text="Moanish" /> <br/>
+                                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-500">
+                                                <GlitchText text="Chowdary" />
+                                            </span>
+                                        </h1>
+                                        <p className="text-xl text-gray-400 max-w-lg leading-relaxed border-l-2 border-cyan-500 pl-6">
+                                            Architecting digital realities. Specializing in high-performance React ecosystems, distributed systems, and immersive WebGL experiences.
+                                        </p>
+                                    </div>
+                                    <div className="flex gap-4">
+                                        <MagnetButton 
+                                            playHover={playHover} playClick={playClick} onClick={() => setActiveSection('projects')}
+                                            className="group bg-cyan-600 hover:bg-cyan-500 text-black font-bold py-4 px-8 rounded-sm flex items-center gap-2"
+                                        >
+                                            INITIALIZE_PROJECTS <Icons.ChevronRight className="group-hover:translate-x-1 transition-transform" />
+                                        </MagnetButton>
+                                        <MagnetButton 
+                                            playHover={playHover} playClick={playClick} onClick={() => setActiveSection('contact')}
+                                            className="group border border-white/20 hover:border-white/50 text-white py-4 px-8 rounded-sm"
+                                        >
+                                            ACCESS_TERMINAL
+                                        </MagnetButton>
+                                    </div>
+                                </div>
+                                <TiltCard glowColor="cyan" className="hidden lg:block h-[400px] flex flex-col justify-between">
+                                    <div className="flex justify-between items-start mb-8">
+                                        <div className="text-xs font-mono text-gray-500">
+                                            <div>ID: 9823-AC</div>
+                                            <div>LOC: SERVER_01</div>
+                                        </div>
+                                        <Icons.Command className="text-cyan-500 animate-pulse" />
+                                    </div>
+                                    <div className="space-y-4 font-mono text-sm">
+                                        <div className="flex justify-between text-gray-400 border-b border-gray-800 pb-2"><span>JavaScript / TypeScript</span><span className="text-cyan-400">99.9%</span></div>
+                                        <div className="flex justify-between text-gray-400 border-b border-gray-800 pb-2"><span>React / Next.js</span><span className="text-cyan-400">98.5%</span></div>
+                                        <div className="flex justify-between text-gray-400 border-b border-gray-800 pb-2"><span>Rust / Wasm</span><span className="text-purple-400">85.0%</span></div>
+                                    </div>
+                                    <div className="mt-8 p-4 bg-cyan-900/10 border border-cyan-500/20 rounded text-xs font-mono text-cyan-300">
+                                        {'>'} LAST_LOGIN: TODAY<br/>{'>'} CURRENT_STATUS: BUILDING THE FUTURE<br/>{'>'} ENCRYPTION: AES-256
+                                    </div>
+                                </TiltCard>
+                            </div>
+                        )}
+
+                        {activeSection === 'projects' && (
+                            <div className="animate-[fadeIn_0.3s_ease-out]">
+                                <h2 className="text-4xl font-bold mb-12 flex items-center gap-4"><Icons.Layers className="text-purple-500" /><GlitchText text="DEPLOYED_MODULES" /></h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                    {projects.map((project, i) => (
+                                        <TiltCard key={i} glowColor={i === 1 ? "purple" : "cyan"}>
+                                            <div className="h-full flex flex-col">
+                                                <div className="flex justify-between items-start mb-4">
+                                                    <h3 className="text-2xl font-bold text-white font-mono">{project.title}</h3>
+                                                    <span className="px-2 py-1 bg-gray-800 rounded text-[10px] uppercase tracking-wider text-gray-400 border border-gray-700">{project.tag}</span>
+                                                </div>
+                                                <p className="text-gray-400 text-sm mb-6 flex-grow leading-relaxed">{project.desc}</p>
+                                                <button 
+                                                    onClick={() => { playClick(); setSelectedProject(project); }}
+                                                    onMouseEnter={playHover}
+                                                    className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 text-sm font-mono transition-colors flex items-center justify-center gap-2"
+                                                >
+                                                    VIEW_SOURCE <Icons.Code size={14} />
+                                                </button>
+                                            </div>
+                                        </TiltCard>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeSection === 'experience' && (
+                            <div className="animate-[fadeIn_0.3s_ease-out] max-w-4xl mx-auto">
+                                <h2 className="text-4xl font-bold mb-12 flex items-center gap-4"><Icons.Database className="text-green-500" /><GlitchText text="MEMORY_LOGS" /></h2>
+                                <div className="space-y-12 relative">
+                                    <div className="absolute left-0 top-4 bottom-4 w-px bg-gray-800 md:left-1/2 transform md:-translate-x-1/2"></div>
+                                    {experience.map((exp, i) => (
+                                        <div key={i} className={`relative flex flex-col md:flex-row gap-8 ${i % 2 === 0 ? 'md:flex-row-reverse' : ''}`}>
+                                            <div className="absolute left-[-5px] top-6 w-3 h-3 bg-black border-2 border-cyan-500 rounded-full z-10 md:left-1/2 md:-translate-x-[5px] md:translate-y-1"></div>
+                                            <div className="md:w-1/2"></div>
+                                            <div className="md:w-1/2">
+                                                <TiltCard glowColor="cyan" className="p-8">
+                                                    <span className="text-xs font-mono text-cyan-500 mb-2 block">{exp.period}</span>
+                                                    <h3 className="text-xl font-bold text-white mb-1">{exp.role}</h3>
+                                                    <div className="text-sm text-gray-500 font-mono mb-4 flex items-center gap-2"><Icons.Server size={12} /> {exp.company}</div>
+                                                    <p className="text-gray-400 text-sm leading-relaxed">{exp.desc}</p>
+                                                </TiltCard>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {activeSection === 'contact' && (
+                            <div className="animate-[fadeIn_0.3s_ease-out] max-w-3xl mx-auto text-center">
+                                <h2 className="text-4xl font-bold mb-8 flex items-center justify-center gap-4"><Icons.Wifi className="text-red-500 animate-pulse" /><GlitchText text="SECURE_UPLINK" /></h2>
+                                <p className="text-gray-400 mb-12">Encrypted channel available. Freelance inquiries and high-level contracts prioritized.</p>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <MagnetButton playHover={playHover} playClick={playClick} className="group">
+                                        <div className="p-8 bg-gray-900/50 border border-gray-800 hover:border-cyan-500 transition-all rounded-xl flex flex-col items-center gap-4">
+                                            <Icons.Mail size={32} className="text-gray-500 group-hover:text-cyan-400 transition-colors" /><span className="font-mono text-sm text-gray-300">SEND_EMAIL</span>
+                                        </div>
+                                    </MagnetButton>
+                                    <MagnetButton playHover={playHover} playClick={playClick} className="group">
+                                        <div className="p-8 bg-gray-900/50 border border-gray-800 hover:border-purple-500 transition-all rounded-xl flex flex-col items-center gap-4">
+                                            <Icons.Linkedin size={32} className="text-gray-500 group-hover:text-purple-400 transition-colors" /><span className="font-mono text-sm text-gray-300">CONNECT</span>
+                                        </div>
+                                    </MagnetButton>
+                                    <MagnetButton playHover={playHover} playClick={playClick} className="group">
+                                        <div className="p-8 bg-gray-900/50 border border-gray-800 hover:border-green-500 transition-all rounded-xl flex flex-col items-center gap-4">
+                                            <Icons.Github size={32} className="text-gray-500 group-hover:text-green-400 transition-colors" /><span className="font-mono text-sm text-gray-300">AUDIT_CODE</span>
+                                        </div>
+                                    </MagnetButton>
+                                </div>
+                                <div className="mt-16 p-4 bg-black border border-gray-800 font-mono text-xs text-left text-gray-500">
+                                    <p>{'>'} user@nexus:~$ ping alex_cipher</p>
+                                    <p>{'>'} Pinging alex_cipher [127.0.0.1] with 32 bytes of data:</p>
+                                    <p>{'>'} Reply from 127.0.0.1: bytes=32 time&lt;1ms TTL=128</p>
+                                    <p>{'>'} <span className="animate-pulse">_</span></p>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="fixed bottom-0 w-full border-t border-white/5 bg-black/80 backdrop-blur text-center py-2 z-50">
+                        <div className="flex justify-between items-center max-w-7xl mx-auto px-6">
+                            <p className="text-[10px] text-gray-600 font-mono uppercase">System Status: <span className="text-green-500">Normal</span></p>
+                            <p className="text-[10px] text-gray-600 font-mono">© 2025 ALEX CIPHER // V2.2.0</p>
+                        </div>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<Portfolio />);
+    </script>
+</body>
+</html>
